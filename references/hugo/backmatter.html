@@ -1,0 +1,84 @@
+{{- /*
+  Backmatter for Hugo: a second implementation of the Backmatter spec
+  (https://github.com/hatchetlabs/backmatter), written from the spec and the
+  reference parser's behavior (references/index.js), in Hugo templates.
+
+  Backmatter is Frontmatter at the back of the file. A parser reads both
+  blocks and combines their root keys; when a root key is in both, the
+  Frontmatter value is kept whole.
+
+  Call:    partial "backmatter.html" $text
+           e.g. in a content adapter (content/<section>/_content.gotmpl):
+             {{ range resources.Match "notes/*.md" }}
+               {{ $p := partial "backmatter.html" .Content }}
+               {{ $.AddPage (dict "path" (path.BaseName .Name) "title" $p.data.title
+                 "content" (dict "mediaType" "text/markdown" "value" $p.content)) }}
+             {{ end }}
+  Returns: dict "data" (the combined metadata) "content" (the body, both
+           blocks removed) "backmatter" (true when a back block was found),
+           the same shape as the npm module's result.
+
+  Matching the reference parser:
+  - Frontmatter is read first: a "---" line at the very start, closed by the
+    next line that starts with "---".
+  - The back block's closing fence must be the last line, after one trailing
+    newline is dropped. Its opener is the last fence line before that, so a
+    horizontal rule earlier in the body is left alone.
+  - A fence line is "---" plus optional trailing spaces or tabs, nothing before.
+  - Line endings are normalized to "\n" when looking for the back block.
+  - An empty block parses as no keys, and still counts as Backmatter.
+*/ -}}
+{{- $src := . | default "" -}}
+{{- $fence := `^---[ \t]*$` -}}
+
+{{- /* Frontmatter. */ -}}
+{{- $front := dict -}}
+{{- $rest := $src -}}
+{{- $fl := split $src "\n" -}}
+{{- if and (gt (len $fl) 1) (findRE $fence (strings.TrimSuffix "\r" (index $fl 0)) 1) -}}
+  {{- $close := -1 -}}
+  {{- range $i, $l := after 1 $fl }}{{ if and (lt $close 0) (strings.HasPrefix $l "---") }}{{ $close = add $i 1 }}{{ end }}{{ end -}}
+  {{- if ge $close 0 -}}
+    {{- $yaml := delimit (after 1 (first $close $fl)) "\n" -}}
+    {{- $front = partial "inline/backmatter-yaml.html" $yaml -}}
+    {{- $rest = delimit (after (add $close 1) $fl) "\n" -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Backmatter, found from the end. */ -}}
+{{- $result := dict "data" $front "content" $rest "backmatter" false -}}
+{{- $text := replace (replace $rest "\r\n" "\n") "\r" "\n" -}}
+{{- $text = strings.TrimSuffix "\n" $text -}}
+{{- if ne $text "" -}}
+  {{- $tl := split $text "\n" -}}
+  {{- $n := len $tl -}}
+  {{- if findRE $fence (index $tl (sub $n 1)) 1 -}}
+    {{- $before := first (sub $n 1) $tl -}}
+    {{- $open := -1 -}}
+    {{- range $i, $l := $before }}{{ if findRE $fence $l 1 }}{{ $open = $i }}{{ end }}{{ end -}}
+    {{- if ge $open 0 -}}
+      {{- $yaml := delimit (after (add $open 1) $before) "\n" -}}
+      {{- $body := "" -}}
+      {{- if gt $open 0 }}{{ $body = printf "%s\n" (delimit (first $open $before) "\n") }}{{ end -}}
+      {{- $back := partial "inline/backmatter-yaml.html" $yaml -}}
+      {{- /* Root keys combine; Frontmatter wins whole. A block that isn't a map is kept only when there is no Frontmatter. */ -}}
+      {{- $data := $front -}}
+      {{- if and (reflect.IsMap $front) (reflect.IsMap $back) -}}
+        {{- $data = dict -}}
+        {{- range $k, $v := $back }}{{ if not (isset $front $k) }}{{ $data = merge $data (dict $k $v) }}{{ end }}{{ end -}}
+        {{- range $k, $v := $front }}{{ $data = merge $data (dict $k $v) }}{{ end -}}
+      {{- else if and (reflect.IsMap $front) (eq (len $front) 0) -}}
+        {{- $data = $back -}}
+      {{- end -}}
+      {{- $result = dict "data" $data "content" $body "backmatter" true -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- return $result -}}
+
+{{- /* One block's YAML as data. An empty block is no keys. */ -}}
+{{- define "_partials/inline/backmatter-yaml.html" -}}
+  {{- $data := dict -}}
+  {{- with strings.TrimSpace . }}{{ $data = resources.FromString (printf "backmatter/%s.yaml" (md5 .)) . | transform.Unmarshal }}{{ end -}}
+  {{- return $data -}}
+{{- end -}}

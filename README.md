@@ -55,6 +55,10 @@ backmatter('The writing comes first.\n\n---\ntitle: any metadata\n---\n');
 // { data: { title: 'any metadata' }, content: 'The writing comes first.\n\n', backmatter: true }
 ```
 
+## Hugo Parser
+
+[The Hugo parser](references/hugo/backmatter.html) is a second parser, in Hugo templates (Hugo extended 0.146 or later). `partial "backmatter.html" $text` returns the same `data`, `content` and `backmatter` as the reference parser. It agrees with the reference parser on every [fixture](references/fixtures/) and [example](references/examples/).
+
 ---
 name: Backmatter  
 description: Read the body before the metadata.  

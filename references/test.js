@@ -94,3 +94,83 @@ test('stringify is reachable as a named export', async () => {
     'Body.\n---\na: 1\n---\n'
   );
 });
+
+// Edge cases from the Hugo parser's conformance run (hugo/backmatter.html).
+// Each file in fixtures/ is one case; both parsers must give these results.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const fixture = (name) =>
+  backmatter(fs.readFileSync(path.join(__dirname, 'fixtures', name + '.md'), 'utf8'));
+
+const cases = {
+  'collide': {
+    data: { title: 'Front title', summary: 'only at the back', meta: { from: 'front' } },
+    content: '\nBody between the blocks.\n\n',
+    backmatter: true
+  },
+  'crlf': {
+    data: { title: 'CRLF' },
+    content: 'Windows line endings.\n\n',
+    backmatter: true
+  },
+  'empty-block': {
+    data: {},
+    content: 'A body, then an empty block.\n\n',
+    backmatter: true
+  },
+  'fence-indented': {
+    data: {},
+    content: 'An indented last line is not a fence.\n\n---\ntitle: "No"\n ---\n',
+    backmatter: false
+  },
+  'fence-trailing': {
+    data: { title: 'Trailing' },
+    content: 'Fences with trailing spaces.\n\n',
+    backmatter: true
+  },
+  'hr-in-body': {
+    data: { title: 'Rule in the body', date: new Date('2026-11-21') },
+    content: 'The writing comes first.\n\nA rule in the middle is not the block:\n\n---\n\nMore text after the rule.\n\n',
+    backmatter: true
+  },
+  'no-block': {
+    data: {},
+    content: 'Just Markdown.\n\nNo metadata at all.\n',
+    backmatter: false
+  },
+  'no-final-newline': {
+    data: { title: 'Tight' },
+    content: 'No trailing newline.\n\n',
+    backmatter: true
+  },
+  'only-block': {
+    data: { title: 'Only a block' },
+    content: '',
+    backmatter: false
+  },
+  // The block may hold any YAML, so a last paragraph between two rules is
+  // read as the metadata: a YAML string.
+  'prose-between-rules': {
+    data: 'The last paragraph.',
+    content: 'Prose, a rule, prose, a rule.\n\n',
+    backmatter: true
+  }
+};
+
+for (const [name, want] of Object.entries(cases)) {
+  test(`fixture: ${name}`, () => {
+    const parsed = fixture(name);
+    assert.deepEqual(parsed.data, want.data);
+    assert.equal(parsed.content, want.content);
+    assert.equal(Boolean(parsed.backmatter), want.backmatter);
+  });
+}
+
+test('every fixture has a case', () => {
+  const files = fs.readdirSync(path.join(__dirname, 'fixtures'))
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => f.slice(0, -3))
+    .sort();
+  assert.deepEqual(files, Object.keys(cases).sort());
+});
