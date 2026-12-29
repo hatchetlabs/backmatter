@@ -1,66 +1,75 @@
 # Backmatter
 
-An amendment to Frontmatter.
+Backmatter is Frontmatter at the bottom of the file.
 
-> **Spec:** Backmatter is Frontmatter at the back of the file.  
-> Frontmatter is a YAML block between lines of three hyphens at the start of a document. Backmatter is that same block at the end of the file. The block may hold any YAML metadata. A parser reads both blocks and combines their root keys. If root keys collide Frontmatter wins.
-
-The body comes first. Read the writing before the metadata.
+Frontmatter can be longer than the text of the document. The reader then has to scroll past the metadata to reach the text. With Backmatter, the text comes first and the metadata at the end.
 
 ```markdown
-Sometimes you don't know the metadata, until the document's been written.
+Sometimes you don't know the metadata until the document's been written.
 
-Maybe the metadata is longer than the file.  
-Sometimes the main content needs to be front-and-center.
-
-Backmatter plays nice with Frontmatter.  
-If the keys are duplicates, Frontmatter wins.
+So write the document first.
 
 ---
-title: "When Backmatter matters"  
-tags: ["Backmatter", "Frontmatter", "Markdown", "YAML"]  
+title: "Any YAML you like"  
+tags: ["notes", "markdown"]  
 
 ---
 ```
+
+It's compatible with Frontmatter. You can use both in the same file, and a Backmatter parser merges them.
+
+---
+
+## Specification
+
+Backmatter is Frontmatter at the bottom of the file.
+
+- The last line is `---`. Above it is a block of YAML, and above that is another `---`.
+- The block can be any YAML.
+- A parser reads both blocks and merges their root keys. If a key is in both, Frontmatter wins.
+
+---
+
+## When to use Frontmatter
+
+Sometimes the metadata is needed first, to know how to handle the text, or because the file is being streamed in. Keep it at the top for that.
+
+## Viewers that don't know Backmatter yet
+
+That's most of them, including GitHub. They show the block as Markdown text. You can keep it readable:
+
+- Put two spaces at the end of each line, so the lines don't run together. This works for YAML that's one level deep.
+- Leave an empty line before the last `---`, so the line above it doesn't turn into a heading.
+
+It's still valid YAML.
 
 ## Examples
 
-- [examples/book.md](references/examples/book.md) is a page in the book sense. The front names the page. The back holds an index, a glossary, and a colophon.
-- [examples/linear.md](references/examples/linear.md) starts with no title or description. A title at the start would spoil the text, so both sit in the back.
-- [examples/all-front.md](references/examples/all-front.md) puts all metadata in the front. Why Backmatter exists. 
+- [all-front.md](references/examples/all-front.md) has one sentence of text under a long block of Frontmatter. This is the problem.
+- [book.md](references/examples/book.md) has the title and author at the top, and the index and glossary at the bottom, like a printed book.
+- [linear.md](references/examples/linear.md) is a note with the title at the end, for the times the title is better revealed after the content.
 
-## Tips
+## Parsers
 
-- Use Frontmatter when a text streams in and a reader needs the metadata first.
-- Both blocks use [YAML](https://yaml.org). [Frontmatter](https://jekyllrb.com/docs/front-matter/) uses the same form.
-- A renderer that only knows Frontmatter shows a Backmatter block as plain Markdown. Add two trailing spaces to each YAML line at one level deep to keep the lines readable.
-- Add an empty line before the final `---`. The block then does not render as a heading.
+- **JavaScript:** the npm package `@hatchetlabs/backmatter`.
+- **Hugo:** a template, [backmatter.html](references/hugo/backmatter.html). Copy it into your partials folder and call `partial "backmatter.html" $text`. It needs Hugo extended 0.146 or later.
+- **Obsidian:** a plugin, coming soon. It shows Backmatter as properties that you can edit.
 
-```markdown
----
-title: "The window left open"  
-description: "A note that discovers it is about letting the room change."  
+To use the JavaScript package:
 
----
+```sh
+npm install @hatchetlabs/backmatter
 ```
-
-## Reference Parser
-
-`references/index.js` is the reference parser. It calls [gray-matter](https://github.com/jonschlinkert/gray-matter) for each block, then combines root keys.
 
 ```js
 const backmatter = require('@hatchetlabs/backmatter');
 
-backmatter('The writing comes first.\n\n---\ntitle: any metadata\n---\n');
-// { data: { title: 'any metadata' }, content: 'The writing comes first.\n\n', backmatter: true }
+backmatter('Hello.\n\n---\ntitle: A note\n---\n');
+// { data: { title: 'A note' }, content: 'Hello.\n\n', backmatter: true }
 ```
-
-## Hugo Parser
-
-[The Hugo parser](references/hugo/backmatter.html) is a second parser, in Hugo templates (Hugo extended 0.146 or later). `partial "backmatter.html" $text` returns the same `data`, `content` and `backmatter` as the reference parser. It agrees with the reference parser on every [fixture](references/fixtures/) and [example](references/examples/).
 
 ---
 name: Backmatter  
-description: Read the body before the metadata.  
+description: Read the text before the metadata.  
 
 ---
