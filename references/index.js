@@ -10,11 +10,11 @@ const defaults = require('gray-matter/lib/defaults');
  */
 
 function backmatter(input, options) {
-  const front = matter(input, options);
+  const front = read(input, options);
   const tail = splitTail(front.content, options);
   if (!tail) return front;
 
-  const parsed = matter(tail.fenced + tail.body, options);
+  const parsed = read(tail.fenced + tail.body, options);
   parsed.data = combineRoot(front.data, parsed.data);
   parsed.backmatter = true;
   parsed.orig = front.orig;
@@ -22,6 +22,15 @@ function backmatter(input, options) {
     return stringify(parsed.content, data == null ? parsed.data : data, opts || options);
   };
   return parsed;
+}
+
+/**
+ * Without options, gray-matter caches a result and returns the same data for
+ * the same text. An options object, even an empty one, skips the cache.
+ */
+
+function read(input, options) {
+  return matter(input, options || {});
 }
 
 /**
@@ -47,8 +56,8 @@ function isPlainObject(value) {
  */
 
 function stringify(content, data, options) {
-  const rendered = matter.stringify(content || '', data, options);
-  const file = matter(rendered, options);
+  const rendered = matter.stringify(read(content || '', options), data, options);
+  const file = read(rendered, options);
   if (!file.matter) return rendered;
 
   const opts = defaults(options);
