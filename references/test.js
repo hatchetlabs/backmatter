@@ -83,6 +83,18 @@ test('stringify places the block at the end', () => {
   assert.equal(parsed.content, 'The writing comes first.\n\n');
 });
 
+test('data from one document is not in the next result', () => {
+  const doc = (front) => `---\n${front}\n---\nHello.\n\n---\ntags: [note]\n---\n`;
+  assert.deepEqual(backmatter(doc('draft: true')).data, { draft: true, tags: ['note'] });
+  assert.deepEqual(backmatter(doc('title: Two')).data, { title: 'Two', tags: ['note'] });
+});
+
+test('stringify gives the same text each time', () => {
+  const text = 'Hello again.\n---\ntitle: Two\n---\n';
+  assert.equal(backmatter.stringify('Hello again.\n', { title: 'Two' }), text);
+  assert.equal(backmatter.stringify('Hello again.\n', { title: 'Two' }), text);
+});
+
 test('stringify is reachable as a named export', async () => {
   // cjs-module-lexer only exports what it can see statically, so this fails
   // unless index.js assigns module.exports.stringify explicitly.
